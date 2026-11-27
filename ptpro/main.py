@@ -60,11 +60,27 @@ class SimplePageApp:
         self.output.delete("1.0", tk.END)
 
         target_algos = ["FIFO", "LRU", "Optimal"] if selected == "Compare All" else [selected]
+        results = {}
 
         for name in target_algos:
             faults, hits, trace = algos[name](pages, frames_count)
+            results[name] = (faults, hits)
             text_result = self.format_output(name, frames_count, trace, faults, hits)
             self.output.insert(tk.END, text_result + "\n" + "=" * 65 + "\n\n")
+
+        if selected == "Compare All":
+            best_faults = min(f for f, _ in results.values())
+            winners = [n for n, (f, _) in results.items() if f == best_faults]
+
+            summary = "SUMMARY\n" + "-" * 30 + "\n"
+            summary += f"{'Algorithm':<12}{'Faults':<9}{'Hits':<6}\n"
+            for name, (f, h) in results.items():
+                summary += f"{name:<12}{f:<9}{h:<6}\n"
+            summary += "-" * 30 + "\n"
+            summary += f"Best: {' / '.join(winners)} ({best_faults} faults)\n"
+
+            self.output.insert(tk.END, summary)
+
 
     def format_output(self, name, frames_count, trace, faults, hits):
         res = f"Algorithm: {name}  |  Faults: {faults}  |  Hits: {hits}\n"
