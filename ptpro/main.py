@@ -8,9 +8,9 @@ INK = "#1f2430"
 MUTE = "#6b7280"
 LINE = "#fbcfe8"
 DARK = "#831843"
-BLUE = "#ec4899"        
+BLUE = "#ec4899"
 BLUE_BG = "#fce7f3"
-RUN = "#db2777"         
+RUN = "#db2777"
 RUN_HOVER = "#be185d"
 PINK_LN = "#f9a8d4"
 RED_BG, RED_TX, RED_LN = "#fde8e8", "#b42318", "#f3b4b4"
@@ -21,7 +21,7 @@ PANEL_BG = "#fffafc"
 FONT = "Segoe UI"
 MONO = "Consolas"
 
-HEADER_TAG = "Wonder Pets" 
+HEADER_TAG = "Wonder Pets"
 
 ALGOS = {"FIFO": fifo, "LRU": lru, "Optimal": optimal}
 PILLS = ["FIFO", "LRU", "Optimal", "Compare all"]
@@ -269,63 +269,93 @@ class SimplePageApp:
                  font=(FONT, 9)).pack(side=tk.LEFT, padx=(6, 0))
 
     def draw_trace(self, parent, frames_count, trace):
-        cw, ch, gap = 44, 36, 6
-        label_w, pad, stat_h = 56, 14, 24
-        n = len(trace)
+        row_h, gap = 34, 6
+        pad, header_h = 14, 30
+        col_step_w = 64
+        col_page_w = 72
+        col_frame_w = 68
+        col_stat_w = 80
 
-        width = pad * 2 + label_w + n * (cw + gap)
-        height = pad * 2 + ch + frames_count * (ch + gap) + gap + stat_h
+        x_step = pad
+        x_page = x_step + col_step_w + gap
+        x_frames = [
+            x_page + col_page_w + gap + r * (col_frame_w + gap)
+            for r in range(frames_count)
+        ]
+        x_stat = (
+            (x_frames[-1] + col_frame_w + gap)
+            if frames_count
+            else (x_page + col_page_w + gap)
+        )
 
-        c = tk.Canvas(parent, width=width, height=height, bg=PANEL_BG,
-                      highlightthickness=1, highlightbackground=LINE)
+        width = x_stat + col_stat_w + pad
+        height = pad * 2 + header_h + gap + len(trace) * (row_h + gap)
+
+        c = tk.Canvas(
+            parent, width=width, height=height, bg=PANEL_BG,
+            highlightthickness=1, highlightbackground=LINE,
+        )
         c.pack(anchor="w")
 
-        x_start = pad + label_w
-        y_page = pad
-        y_frames = y_page + ch + gap
-        y_stat = y_frames + frames_count * (ch + gap) + gap
-
-        c.create_text(pad, y_page + ch / 2, text="Page", anchor="w",
-                      fill=MUTE, font=(FONT, 9, "bold"))
-        for r in range(frames_count):
-            c.create_text(pad, y_frames + r * (ch + gap) + ch / 2, text=f"F{r + 1}",
-                          anchor="w", fill=MUTE, font=(FONT, 9, "bold"))
-        c.create_text(pad, y_stat + stat_h / 2, text="Stat", anchor="w",
-                      fill=MUTE, font=(FONT, 9, "bold"))
+        headers = [
+            ("Step", x_step, col_step_w),
+            ("Page", x_page, col_page_w),
+            *[(f"F{r + 1}", x_frames[r], col_frame_w) for r in range(frames_count)],
+            ("Status", x_stat, col_stat_w),
+        ]
+        for title, hx, hw in headers:
+            rrect(c, hx, pad, hx + hw, pad + header_h, 6, fill=DARK, outline=DARK)
+            c.create_text(
+                hx + hw / 2, pad + header_h / 2, text=title,
+                fill="white", font=(FONT, 9, "bold"),
+            )
 
         prev = ["-"] * frames_count
-        for i, (page, frames, status) in enumerate(trace):
-            x = x_start + i * (cw + gap)
+        y_top = pad + header_h + gap
+
+        for idx, (page, frames, status) in enumerate(trace):
+            y = y_top + idx * (row_h + gap)
             cur = normalize(frames, frames_count)
             is_fault = str(status).strip().upper().startswith("F")
 
-            rrect(c, x, y_page, x + cw, y_page + ch, 8, fill=DARK, outline=DARK)
-            c.create_text(x + cw / 2, y_page + ch / 2, text=str(page),
-                          fill="white", font=(FONT, 11, "bold"))
+            rrect(c, x_step, y, x_step + col_step_w, y + row_h, 6, fill="white", outline=LINE)
+            c.create_text(
+                x_step + col_step_w / 2, y + row_h / 2, text=str(idx + 1),
+                fill=MUTE, font=(FONT, 10, "bold"),
+            )
+
+            rrect(c, x_page, y, x_page + col_page_w, y + row_h, 6, fill=BLUE_BG, outline=PINK_LN)
+            c.create_text(
+                x_page + col_page_w / 2, y + row_h / 2, text=str(page),
+                fill=DARK, font=(FONT, 11, "bold"),
+            )
 
             for r, v in enumerate(cur):
-                y = y_frames + r * (ch + gap)
+                fx = x_frames[r]
                 if v == "-":
-                    rrect(c, x, y, x + cw, y + ch, 8, fill=EMPTY_BG, outline=EMPTY_BG)
-                    c.create_text(x + cw / 2, y + ch / 2, text="-",
-                                  fill=EMPTY_TX, font=(FONT, 11))
+                    bg_col, ln_col, tx_col, weight = EMPTY_BG, EMPTY_BG, EMPTY_TX, ""
                 elif v != prev[r]:
-                    rrect(c, x, y, x + cw, y + ch, 8, fill=RED_BG, outline=RED_LN)
-                    c.create_text(x + cw / 2, y + ch / 2, text=v,
-                                  fill=RED_TX, font=(FONT, 11, "bold"))
+                    bg_col, ln_col, tx_col, weight = RED_BG, RED_LN, RED_TX, "bold"
                 else:
-                    rrect(c, x, y, x + cw, y + ch, 8, fill="white", outline="#f3c6dc")
-                    c.create_text(x + cw / 2, y + ch / 2, text=v,
-                                  fill=INK, font=(FONT, 11))
+                    bg_col, ln_col, tx_col, weight = "white", "#f3c6dc", INK, ""
+
+                rrect(c, fx, y, fx + col_frame_w, y + row_h, 6, fill=bg_col, outline=ln_col)
+                c.create_text(
+                    fx + col_frame_w / 2, y + row_h / 2, text=v,
+                    fill=tx_col, font=(FONT, 10, weight) if weight else (FONT, 10),
+                )
             prev = cur
 
-            rrect(c, x, y_stat, x + cw, y_stat + stat_h, 11,
-                  fill=RED_BG if is_fault else GRN_BG,
-                  outline=RED_BG if is_fault else GRN_BG)
-            c.create_text(x + cw / 2, y_stat + stat_h / 2,
-                          text="F" if is_fault else "H",
-                          fill=RED_TX if is_fault else GRN_TX,
-                          font=(FONT, 9, "bold"))
+            st_bg = RED_BG if is_fault else GRN_BG
+            st_ln = RED_LN if is_fault else GRN_LN
+            st_fg = RED_TX if is_fault else GRN_TX
+            st_txt = "FAULT" if is_fault else "HIT"
+
+            rrect(c, x_stat, y, x_stat + col_stat_w, y + row_h, 6, fill=st_bg, outline=st_ln)
+            c.create_text(
+                x_stat + col_stat_w / 2, y + row_h / 2, text=st_txt,
+                fill=st_fg, font=(FONT, 9, "bold"),
+            )
 
     def add_summary_card(self, summary):
         card = self.make_card()
@@ -357,7 +387,8 @@ class SimplePageApp:
         tk.Label(card, text=f"Best: {' / '.join(winners)} ({best} faults)",
                  bg=GRN_BG, fg=GRN_TX, font=(FONT, 10, "bold"),
                  padx=12, pady=5).pack(anchor="w", pady=(10, 0))
-        
+
+
 if __name__ == "__main__":
     root = tk.Tk()
     app = SimplePageApp(root)

@@ -55,6 +55,7 @@ def _padded(frames: List[str], frames_count: int) -> List[str]:
 def fifo(pages, frames_count):
     frames, trace = [], []
     faults, hits = 0, 0
+    ptr = 0
     for page in pages:
         if page in frames:
             hits += 1
@@ -65,8 +66,8 @@ def fifo(pages, frames_count):
             if len(frames) < frames_count:
                 frames.append(page)
             else:
-                frames.pop(0)
-                frames.append(page)
+                frames[ptr] = page
+                ptr = (ptr + 1) % frames_count
         current = _padded(frames, frames_count)
         trace.append((page, current, status))
     return faults, hits, trace
